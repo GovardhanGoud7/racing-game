@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Racing Game</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#050a14;color:#cfe3ff;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:10px;padding:8px;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{width:100%;max-width:720px;aspect-ratio:3/2;border:2px solid #1c5fff;border-radius:8px;background:#000}
+p{margin:0;font-size:13px;opacity:.7;text-align:center}
+</style>
+</head>
+<body>
+<canvas id="c" width="720" height="480"></canvas>
+<p>Click the game once, then use Left/Right arrows to steer and Up/Down for speed (or A/D, W/S). Tap or Space to restart.</p>
+<script>
+const cv=document.getElementById('c'),g=cv.getContext('2d'),W=720,H=480,HZ=205,PH=H-HZ;
+const keys={};let touch=0;
+function kd(e){const k=e.key;keys[k]=1;keys[e.code]=1;if(over&&(k===' '||k==='Enter'))reset();if(k.startsWith('Arrow')||k===' ')e.preventDefault()}
+function ku(e){keys[e.key]=0;keys[e.code]=0}
+[window,document].forEach(t=>{t.addEventListener('keydown',kd);t.addEventListener('keyup',ku)});
+window.addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
+function fc(){try{window.focus();cv.focus()}catch(e){}}
+cv.tabIndex=0;cv.style.outline='none';fc();
+document.addEventListener('pointerdown',fc);
+function tp(e){const r=cv.getBoundingClientRect();touch=(e.touches[0].clientX-r.left)/r.width<.5?-1:1}
+cv.addEventListener('touchstart',e=>{e.preventDefault();if(over)reset();tp(e)},{passive:false});
+cv.addEventListener('touchmove',e=>{e.preventDefault();tp(e)},{passive:false});
+cv.addEventListener('touchend',()=>touch=0);
+cv.addEventListener('mousedown',()=>{if(over)reset()});
+
+const K=0.6,ZK=0.02,RW=0.42*W;
+let pos,speed,px,score,cars,trees,over,best=0,head,spawn;
+function curve(d){return Math.sin(d*0.0009)+0.5*Math.sin(d*0.0023+1)}
+function reset(){pos=0;speed=70;px=0;score=0;cars=[];over=false;head=0;spawn=0;
+ trees=[];for(let i=0;i<40;i++)trees.push({d:i*14,s:i%2?1:-1,o:1.35+Math.random()*1.1,k:.8+Math.random()*.4})}
+reset();
+
+// mountains
+const mt=[];{let x=0;while(x<W){mt.push([x,HZ-30-Math.random()*70]);x+=40+Math.random()*50}mt.push([W,mt[0][1]])}
+function drawBG(){
+ let s=g.createLinearGradient(0,0,0,HZ);s.addColorStop(0,'#6f9ad0');s.addColorStop(1,'#cfe0ef');g.fillStyle=s;g.fillRect(0,0,W,HZ);
+ g.fillStyle='rgba(255,255,255,.55)';for(let i=0;i<5;i++){const x=((i*190-head*.2)%(W+200)+W+200)%(W+200)-100;g.beginPath();g.ellipse(x,40+i%3*30,70,16,0,0,7);g.fill()}
+ const off=((head*.5)%W+W)%W;
+ for(let k=-1;k<=1;k++){const ox=-off+k*W;
+  g.fillStyle='#8a9bb5';g.beginPath();g.moveTo(ox,HZ);mt.forEach(p=>g.lineTo(ox+p[0],p[1]));g.lineTo(ox+W,HZ);g.fill();
+  g.fillStyle='#f4f8fc';for(let i=0;i<mt.length-1;i++){const[a,b]=[mt[i],mt[i+1]],h=HZ-a[1];if(h>50){g.beginPath();g.moveTo(ox+a[0],a[1]);g.lineTo(ox+a[0]-18,a[1]+22);g.lineTo(ox+a[0]+4,a[1]+16);g.lineTo(ox+a[0]+22,a[1]+24);g.fill()}}}
+ g.fillStyle='#1d4a45';g.fillRect(0,HZ-10,W,12);
+}
+function cx(p,lx,ca){return W/2+ca*110*(1-p)*(1-p)+(lx-px)*RW*p}
+function drawRoad(ca){
+ g.fillStyle='#f6fafd';g.fillRect(0,HZ,W,PH);
+ for(let y=HZ+1;y<H;y++){
+  const p=(y-HZ)/PH,z=1/p,d=pos+(z-1)/ZK,c=cx(p,0,ca),rw=RW*p,st=Math.floor(d/14)%2;
+  g.fillStyle=st?'#e4edf5':'#f6fafd';g.fillRect(0,y,W,1);
+  g.fillStyle=st?'#d8e2ea':'#fff';g.fillRect(c-rw*1.08,y,rw*2.16,1);
+  g.fillStyle=Math.floor(d/40)%2?'#586068':'#5d656d';g.fillRect(c-rw,y,rw*2,1);
+  g.fillStyle='#e8eef3';g.fillRect(c-rw,y,Math.max(1,rw*.03),1);g.fillRect(c+rw-Math.max(1,rw*.03),y,Math.max(1,rw*.03),1);
+  if(Math.floor(d/50)%2){g.fillStyle='#f2f2f2';const lw=Math.max(1,rw*.02);for(const l of[-.33,.33])g.fillRect(c+l*rw-lw/2,y,lw,1)}
+ }
+ const gr=g.createLinearGradient(0,HZ,0,HZ+40);gr.addColorStop(0,'rgba(220,230,240,.9)');gr.addColorStop(1,'rgba(220,230,240,0)');g.fillStyle=gr;g.fillRect(0,HZ,W,40);
+}
+function tree(x,y,s){const h=250*s,w=h*.45;g.fillStyle='#6b4a2f';g.fillRect(x-w*.07,y-h*.16,w*.14,h*.16);
+ for(let i=0;i<3;i++){const by=y-h*.14-i*h*.26,ww=w*(1-i*.25),th=h*.38;
+  g.fillStyle='#14574a';g.beginPath();g.moveTo(x-ww/2,by);g.lineTo(x+ww/2,by);g.lineTo(x,by-th);g.fill();
+  g.fillStyle='#eef5fa';g.beginPath();g.moveTo(x,by-th);g.lineTo(x-ww*.22,by-th*.55);g.lineTo(x-ww*.08,by-th*.6);g.lineTo(x+ww*.08,by-th*.5);g.lineTo(x+ww*.22,by-th*.55);g.fill()}}
+function car(x,y,s,col,glow){const w=300*s*.3,h=w*.55;
+ g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.ellipse(x,y,w*.6,h*.14,0,0,7);g.fill();
+ if(glow){g.fillStyle='rgba(255,40,40,.35)';g.beginPath();g.ellipse(x,y+2,w*.7,h*.2,0,0,7);g.fill()}
+ g.fillStyle=col;g.beginPath();g.roundRect(x-w/2,y-h*.62,w,h*.62,w*.08);g.fill();
+ g.fillStyle=col;g.beginPath();g.roundRect(x-w*.38,y-h,w*.76,h*.5,w*.1);g.fill();
+ g.fillStyle='#16283c';g.beginPath();g.roundRect(x-w*.31,y-h*.93,w*.62,h*.34,w*.06);g.fill();
+ g.fillStyle='rgba(255,255,255,.18)';g.fillRect(x-w*.28,y-h*.9,w*.2,h*.1);
+ g.fillStyle='#e22';g.fillRect(x-w*.47,y-h*.45,w*.2,h*.12);g.fillRect(x+w*.27,y-h*.45,w*.2,h*.12);
+ g.fillStyle='#111';g.fillRect(x-w*.52,y-h*.12,w*.14,h*.14);g.fillRect(x+w*.38,y-h*.12,w*.14,h*.14)}
+function panel(x,label,val,col){g.fillStyle='rgba(20,24,40,.85)';g.beginPath();g.roundRect(x,12,150,62,10);g.fill();
+ g.fillStyle='#fff';g.font='italic bold 15px system-ui';g.textAlign='left';g.fillText(label,x+14,32);
+ g.fillStyle=col;g.font='italic bold 34px system-ui';g.fillText(val,x+14,64)}
+
+function update(dt){
+ const ca=curve(pos);
+ const acc=keys.ArrowUp||keys.w?1:0,brk=keys.ArrowDown||keys.s?1:0;
+ speed+=(brk?-120:acc?70:22)*dt;speed=Math.max(40,Math.min(speed,240));
+ const st=(keys.ArrowLeft||keys.a?-1:0)+(keys.ArrowRight||keys.d?1:0)+touch;
+ px+=st*1.5*dt*(0.4+speed/240)-ca*dt*(speed/240)*.45;
+ if(Math.abs(px)>1){speed=Math.max(40,speed-100*dt)}
+ px=Math.max(-1.5,Math.min(1.5,px));
+ pos+=speed*dt*K;head+=ca*speed*dt*.05;
+ spawn-=speed*dt*K;
+ if(spawn<=0){spawn=45+Math.random()*50;const n=Math.random()<.25?2:1;const used=[];
+  for(let i=0;i<n;i++){let l;do{l=[-.66,0,.66][Math.floor(Math.random()*3)]}while(used.includes(l));used.push(l);
+   cars.push({d:pos+500,l,cs:45+Math.random()*30,col:Math.random()<.5?'#2f5fd0':'#1f9a55',p:0})}}
+ for(const c of cars){c.d+=c.cs*dt*K;const r=c.d-pos;
+  if(!c.p&&r<0){c.p=1;score++}
+  if(Math.abs(r)<4&&Math.abs(c.l-px)<.36){over=true;best=Math.max(best,score)}}
+ cars=cars.filter(c=>c.d-pos>-30);
+ for(const tr of trees){if(tr.d<pos-5){tr.d+=560;tr.o=1.35+Math.random()*1.1}}
+}
+function render(){
+ const ca=curve(pos);drawBG();drawRoad(ca);
+ const items=[];
+ for(const tr of trees){const r=tr.d-pos;if(r>0)items.push({r,t:'t',o:tr})}
+ for(const c of cars){const r=c.d-pos;if(r>-4)items.push({r,t:'c',o:c})}
+ items.sort((a,b)=>b.r-a.r);
+ for(const it of items){const z=1+it.r*ZK,p=1/z;if(p>1.05||p<.02)continue;const y=HZ+p*PH;
+  if(it.t==='t')tree(cx(p,it.o.s*it.o.o,ca),y,p*it.o.k);else car(cx(p,it.o.l,ca),y,p,it.o.col,0)}
+ car(W/2,H-14,1.0,'#f08a1c',1);
+ panel(14,'SCORE',score,'#ffc928');
+ panel(W-164,'SPEED',Math.round(speed),'#2fe06a');
+ if(over){g.fillStyle='rgba(0,0,0,.6)';g.fillRect(0,0,W,H);g.textAlign='center';g.fillStyle='#fff';
+  g.font='bold 48px system-ui';g.fillText('CRASH!',W/2,H/2-20);g.font='22px system-ui';
+  g.fillText('Score '+score+'   -   Best '+best,W/2,H/2+20);g.fillStyle='#ffc928';g.fillText('Tap or press Space to restart',W/2,H/2+60)}
+}
+let last=performance.now();
+(function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;if(!over)update(dt);render();requestAnimationFrame(loop)})(last);
+</script>
+</body>
+</html>
