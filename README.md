@@ -2,7 +2,7 @@
 
 A pseudo-3D arcade racing game in the style of OutRun. Drive an orange car down a snowy mountain highway, dodge the traffic, and see how long you can survive.
 
-**▶ Play it live:** https://YOUR-USERNAME.github.io/racing-game/
+**▶ Play it live:** https://racing-game-f8b5f6.netlify.app
 
 ## Features
 
