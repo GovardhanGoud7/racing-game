@@ -36,7 +36,7 @@ Click the game once before using the keyboard.
 2. Open `index.html` in any browser. No install or internet needed.
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/racing-game.git
+git clone https://github.com/GovardhanGoud7/racing-game.git
 cd racing-game
 ```
 
